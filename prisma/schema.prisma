@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Company {
+  id              String   @id @default(cuid())
+  name            String
+  website         String?
+  domain          String?  @unique
+  industry        String?
+  employeeCount  String?
+  city            String?
+  state           String?
+  country         String?
+  description     String?
+  painPoints      String?
+  services        String?
+  googleMapsId    String?  @unique
+  googleRating    Float?
+  googleReviewCount Int?
+  sourceType      String
+  sourceUrl       String?
+  rawScrapedData  String?
+  highTicketScore Int      @default(0)
+  easeOfWinScore  Int      @default(0)
+  overallScore    Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  leads           Lead[]
+  scrapingJobs    ScrapingJob[]
+}
+
+model Lead {
+  id              String    @id @default(cuid())
+  firstName       String?
+  lastName        String?
+  email           String?   @unique
+  phone           String?
+  linkedinUrl     String?
+  jobTitle        String?
+  companyId       String
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  apolloId        String?   @unique
+  apolloEnriched  Boolean   @default(false)
+  highTicketScore Int      @default(0)
+  easeOfWinScore  Int      @default(0)
+  overallScore    Int      @default(0)
+  apolloEnrichedAt DateTime?
+  status          String    @default("discovered")
+  pipelineStage   String    @default("discovery")
+  notes           String?
+  tags            String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  campaignLeads   CampaignLead[]
+  pipelineEvents  PipelineEvent[]
+}
+
+model RedditPost {
+  id              String    @id @default(cuid())
+  redditId        String    @unique
+  subreddit       String
+  title           String
+  selfText        String?
+  url             String
+  author          String?
+  score           Int       @default(0)
+  numComments     Int       @default(0)
+  createdUtc      DateTime
+  flair           String?
+  painPoints      String?
+  verticals       String?
+  opportunityScore Int      @default(0)
+  aiAnalysis      String?
+  scrapingJobId   String?
+  scrapingJob     ScrapingJob? @relation(fields: [scrapingJobId], references: [id])
+  createdAt       DateTime  @default(now())
+  comments        RedditComment[]
+}
+
+model RedditComment {
+  id       String     @id @default(cuid())
+  redditId String     @unique
+  postId   String
+  post     RedditPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   String?
+  body     String
+  score    Int        @default(0)
+  depth    Int        @default(0)
+  createdAt DateTime  @default(now())
+}
+
+model ScrapingJob {
+  id            String    @id @default(cuid())
+  type          String
+  status        String    @default("pending")
+  config        String
+  progress      Int       @default(0)
+  itemsFound    Int       @default(0)
+  errorMessage  String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  inngestEventId String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  companyId     String?
+  company       Company?  @relation(fields: [companyId], references: [id])
+  redditPosts   RedditPost[]
+}
+
+model Campaign {
+  id            String    @id @default(cuid())
+  instantlyId   String?   @unique
+  name          String
+  subject       String?
+  body          String?
+  status        String    @default("draft")
+  fromName      String?
+  fromEmail     String?
+  totalLeads    Int       @default(0)
+  emailsSent    Int       @default(0)
+  opens         Int       @default(0)
+  clicks        Int       @default(0)
+  replies       Int       @default(0)
+  bounces       Int       @default(0)
+  openRate      Float     @default(0)
+  replyRate     Float     @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  campaignLeads CampaignLead[]
+}
+
+model CampaignLead {
+  id              String    @id @default(cuid())
+  campaignId      String
+  campaign        Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId          String
+  lead            Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  instantlyLeadId String?
+  status          String    @default("pending")
+  sentAt          DateTime?
+  openedAt        DateTime?
+  repliedAt      DateTime?
+  addedAt         DateTime  @default(now())
+  @@unique([campaignId, leadId])
+}
+
+model AdAccount {
+  id             String    @id @default(cuid())
+  platform       String
+  accountId      String
+  accountName    String
+  currency       String    @default("USD")
+  isConnected    Boolean   @default(false)
+  accessToken    String?
+  refreshToken   String?
+  tokenExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  adCampaigns    AdCampaign[]
+  @@unique([platform, accountId])
+}
+
+model AdCampaign {
+  id           String    @id @default(cuid())
+  adAccountId  String
+  adAccount    AdAccount @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  platform     String
+  externalId   String
+  name         String
+  status       String
+  objective    String?
+  startDate    DateTime?
+  endDate      DateTime?
+  dailyBudget  Float?
+  totalBudget  Float?
+  lastSyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  metrics      AdMetricSnapshot[]
+  @@unique([platform, externalId])
+}
+
+model AdMetricSnapshot {
+  id           String    @id @default(cuid())
+  adCampaignId String
+  adCampaign   AdCampaign @relation(fields: [adCampaignId], references: [id], onDelete: Cascade)
+  date         DateTime
+  impressions  Int       @default(0)
+  clicks       Int       @default(0)
+  conversions  Int       @default(0)
+  spend        Float     @default(0)
+  ctr          Float     @default(0)
+  cpc          Float     @default(0)
+  cpl          Float     @default(0)
+  createdAt    DateTime  @default(now())
+  @@unique([adCampaignId, date])
+}
+
+model PipelineEvent {
+  id          String    @id @default(cuid())
+  leadId      String
+  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fromStage   String?
+  toStage     String
+  triggeredBy String    @default("system")
+  note        String?
+  createdAt   DateTime  @default(now())
+}
+
+model AiAnalysis {
+  id            String    @id @default(cuid())
+  type          String
+  referenceId   String
+  referenceType String
+  prompt        String
+  response      String
+  model         String    @default("claude-sonnet-4-6")
+  tokensUsed    Int?
+  createdAt     DateTime  @default(now())
+}
+
+model AppSetting {
+  id        String    @id @default(cuid())
+  key       String    @unique
+  value     String
+  updatedAt DateTime  @updatedAt
+}
